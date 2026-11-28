@@ -1,0 +1,34 @@
+name: Upgrade Expo SDK
+
+# Run manually: moves the app to the newest Expo SDK, aligns every package
+# version, and commits package.json + package-lock.json back to main.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/upgrade-sdk.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx expo install expo@latest
+      - run: npx expo install --fix
+      - run: npx expo install --check
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git diff --cached --quiet || git commit -m "Upgrade to latest Expo SDK and align dependencies"
+          git push
