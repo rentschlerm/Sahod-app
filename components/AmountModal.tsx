@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatPeso, parseAmount } from '../lib/finance';
 import { colors, radius } from './theme';
@@ -17,6 +18,7 @@ export function AmountModal({ visible, title, subtitle, confirmLabel, max, onClo
 }) {
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (visible) {
@@ -30,11 +32,11 @@ export function AmountModal({ visible, title, subtitle, confirmLabel, max, onClo
   const valid = Number.isFinite(amount) && amount > 0 && !tooMuch;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.backdrop} onPress={onClose} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      {/* Anchored near the top so the keyboard can never cover it. */}
+      <View style={[s.backdrop, { paddingTop: insets.top + 56 }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={s.sheet}>
-          <View style={s.grabber} />
           <Text style={s.title}>{title}</Text>
           {subtitle ? <Text style={s.sub}>{subtitle}</Text> : null}
           <Field
@@ -58,21 +60,14 @@ export function AmountModal({ visible, title, subtitle, confirmLabel, max, onClo
             />
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)' },
-  sheet: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: 20,
-    paddingBottom: 32,
-  },
-  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 14 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', paddingHorizontal: 16 },
+  sheet: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 20 },
   title: { fontSize: 20, fontWeight: '800', color: colors.text },
   sub: { fontSize: 14, color: colors.sub, marginTop: 4, marginBottom: 14 },
 });

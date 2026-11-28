@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { colors, radius } from '../../components/theme';
-import { Button, Card, Divider, Field, Screen, SectionTitle, ToggleRow } from '../../components/ui';
+import { Button, Card, Divider, Field, Screen, SectionTitle, ToggleRow, useRevealOnFocus } from '../../components/ui';
 import { BUCKET_META } from '../../lib/defaults';
 import { allocate, cutoffTotal, formatHour, formatPeso, ordinal, parseAmount } from '../../lib/finance';
 import { useAllocation, useFinanceStore } from '../../store/useFinanceStore';
@@ -11,7 +11,16 @@ import { Bucket, BucketId, BUCKET_ORDER } from '../../types/finance';
 import { requestPermission, requestSync, scheduledCount, sendTestNotification } from '../../utils/notifications';
 
 export default function SettingsScreen() {
+  return (
+    <Screen title="Settings" subtitle="Your salary, split and accounts">
+      <SettingsBody />
+    </Screen>
+  );
+}
+
+function SettingsBody() {
   const { settings, buckets, updateSettings, updateBucket, setPercents, resetAll } = useFinanceStore();
+  const reveal = useRevealOnFocus();
   const allocation = useAllocation();
 
   // Salary
@@ -71,7 +80,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen title="Settings" subtitle="Your salary, split and accounts">
+    <>
       <SectionTitle>Income</SectionTitle>
       <Card>
         <Field
@@ -119,6 +128,7 @@ export default function SettingsScreen() {
                 onChangeText={(t) => setPct((p) => ({ ...p, [id]: t.replace(/[^0-9]/g, '') }))}
                 keyboardType="number-pad"
                 maxLength={3}
+                onFocus={reveal}
                 style={s.pctInput}
               />
               <Text style={s.pctSign}>%</Text>
@@ -220,7 +230,7 @@ export default function SettingsScreen() {
         />
       </Card>
       <Text style={[s.hint, { textAlign: 'center', marginTop: 8 }]}>Sahod v1.0.0</Text>
-    </Screen>
+    </>
   );
 }
 

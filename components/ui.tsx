@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { ReactNode } from 'react';
+import React, { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
+  Dimensions,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleProp,
@@ -18,16 +18,63 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, radius } from './theme';
 
+/** Lets any input inside a Screen ask to be scrolled above the keyboard. */
+const RevealContext = createContext<() => void>(() => {});
+export const useRevealOnFocus = () => useContext(RevealContext);
+
 export function Screen({ title, subtitle, children, right }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   right?: ReactNode;
 }) {
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollY = useRef(0);
+  const keyboardTop = useRef(0);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  // Scroll so the focused input sits just above the keyboard.
+  const reveal = useCallback(() => {
+    setTimeout(() => {
+      const input = TextInput.State.currentlyFocusedInput?.() as any;
+      if (!input || !keyboardTop.current) return;
+      input.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+        const overlap = y + h + 28 - keyboardTop.current;
+        if (overlap > 0) scrollRef.current?.scrollTo({ y: scrollY.current + overlap, animated: true });
+      });
+    }, 60);
+  }, []);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      const { height, screenY } = e.endCoordinates;
+      keyboardTop.current = screenY > 0 ? screenY : Dimensions.get('window').height - height;
+      setKeyboardHeight(height);
+      reveal();
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardTop.current = 0;
+      setKeyboardHeight(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [reveal]);
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <RevealContext.Provider value={reveal}>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[styles.scroll, { paddingBottom: 48 + keyboardHeight }]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            scrollY.current = e.nativeEvent.contentOffset.y;
+          }}
+        >
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{title}</Text>
@@ -37,7 +84,7 @@ export function Screen({ title, subtitle, children, right }: {
           </View>
           {children}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </RevealContext.Provider>
     </SafeAreaView>
   );
 }
@@ -116,17 +163,26 @@ export function Button({ label, onPress, variant = 'primary', disabled, icon, st
   );
 }
 
-export function Field({ label, hint, prefix, style, ...input }: TextInputProps & {
+export function Field({ label, hint, prefix, style, onFocus, ...input }: TextInputProps & {
   label?: string;
   hint?: string;
   prefix?: string;
 }) {
+  const reveal = useRevealOnFocus();
   return (
     <View style={{ marginBottom: 12 }}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <View style={styles.inputWrap}>
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
-        <TextInput placeholderTextColor={colors.faint} style={[styles.input, style]} {...input} />
+        <TextInput
+          placeholderTextColor={colors.faint}
+          style={[styles.input, style]}
+          onFocus={(e) => {
+            onFocus?.(e);
+            reveal();
+          }}
+          {...input}
+        />
       </View>
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>

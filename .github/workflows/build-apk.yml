@@ -35,6 +35,9 @@ jobs:
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           npx expo install --fix
 
+      - name: Type check
+        run: npx tsc --noEmit
+
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
 
