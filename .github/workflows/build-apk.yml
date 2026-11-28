@@ -9,6 +9,9 @@ on:
     branches: [main]
     paths-ignore: ['**.md', '.github/workflows/upgrade-sdk.yml', '.npmrc']
 
+permissions:
+  contents: write
+
 jobs:
   android:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
@@ -39,7 +42,17 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sahod-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk Sahod.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          TAG="v${VERSION}-build.${{ github.run_number }}"
+          gh release create "$TAG" Sahod.apk \
+            --repo "${{ github.repository }}" \
+            --title "Sahod $VERSION (build ${{ github.run_number }})" \
+            --notes "Download: https://github.com/${{ github.repository }}/releases/latest/download/Sahod.apk" \
+            --latest
