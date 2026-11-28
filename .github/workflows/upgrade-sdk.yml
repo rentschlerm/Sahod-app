@@ -21,7 +21,11 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npx expo install expo@latest
+      - name: Clean reinstall on the new SDK
+        run: rm -rf node_modules package-lock.json && npm install
       - run: npx expo install --fix
+      - name: Clean reinstall with aligned versions
+        run: rm -rf node_modules package-lock.json && npm install
       - run: npx expo install --check
       - name: Type check
         run: npx tsc --noEmit
