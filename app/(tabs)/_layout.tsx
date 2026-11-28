@@ -21,15 +21,15 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Payday', tabBarIcon: ({ color, size }) => <Ionicons name="wallet-outline" color={color} size={size} /> }}
+        options={{ title: 'Payday', tabBarIcon: ({ color, size }) => <Ionicons name="wallet-outline" color={color as string} size={size} /> }}
       />
       <Tabs.Screen
         name="coach"
-        options={{ title: 'Coach', tabBarIcon: ({ color, size }) => <Ionicons name="pulse-outline" color={color} size={size} /> }}
+        options={{ title: 'Coach', tabBarIcon: ({ color, size }) => <Ionicons name="pulse-outline" color={color as string} size={size} /> }}
       />
       <Tabs.Screen
         name="settings"
-        options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Ionicons name="options-outline" color={color} size={size} /> }}
+        options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Ionicons name="options-outline" color={color as string} size={size} /> }}
       />
     </Tabs>
   );
