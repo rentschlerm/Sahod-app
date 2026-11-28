@@ -7,7 +7,7 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths-ignore: ['**.md', '.github/workflows/upgrade-sdk.yml']
+    paths-ignore: ['**.md', '.github/workflows/upgrade-sdk.yml', '.npmrc']
 
 jobs:
   android:
