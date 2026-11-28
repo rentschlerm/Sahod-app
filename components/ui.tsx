@@ -28,7 +28,7 @@ export function Screen({ title, subtitle, children, right }: {
   children: ReactNode;
   right?: ReactNode;
 }) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollY = useRef(0);
   const keyboardTop = useRef(0);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
