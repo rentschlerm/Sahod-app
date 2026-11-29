@@ -1,14 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { colors, radius } from '../../components/theme';
 import { Button, Card, Divider, Field, Screen, SectionTitle, ToggleRow, useRevealOnFocus } from '../../components/ui';
 import { BUCKET_META } from '../../lib/defaults';
-import { allocate, cutoffTotal, formatHour, formatPeso, ordinal, parseAmount } from '../../lib/finance';
+import { allocate, currentCutoff, cutoffTotal, formatDate, formatHour, formatPeso, nextCutoff, ordinal, parseAmount } from '../../lib/finance';
 import { useAllocation, useFinanceStore } from '../../store/useFinanceStore';
 import { Bucket, BucketId, BUCKET_ORDER } from '../../types/finance';
-import { requestPermission, requestSync, scheduledCount, sendTestNotification } from '../../utils/notifications';
+import {
+  getPermissionState,
+  openPhoneSettings,
+  PermissionState,
+  requestPermission,
+  scheduledCount,
+  sendTestNotification,
+  syncNow,
+} from '../../utils/notifications';
 
 export default function SettingsScreen() {
   return (
@@ -65,19 +73,63 @@ function SettingsBody() {
     [settings, buckets, pctNums],
   );
 
+  // Reminders: permission status + how many are scheduled.
+  const [permission, setPermission] = useState<PermissionState | null>(null);
   const [count, setCount] = useState<number | null>(null);
-  const refreshCount = () => setTimeout(() => scheduledCount().then(setCount).catch(() => {}), 900);
+  const refreshStatus = async () => {
+    try {
+      setPermission(await getPermissionState());
+      setCount(await scheduledCount());
+    } catch {}
+  };
   useEffect(() => {
-    refreshCount();
+    // Wait for the debounced re-sync triggered by the change, then read the result.
+    const t = setTimeout(() => syncNow().then(refreshStatus), 600);
+    return () => clearTimeout(t);
   }, [settings, buckets]);
+  useEffect(() => {
+    // Re-check when coming back from the phone's settings app.
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && syncNow().then(refreshStatus));
+    return () => sub.remove();
+  }, []);
+
+  const explainBlocked = () =>
+    Alert.alert(
+      'Notifications are blocked',
+      'Sahod is not allowed to send notifications. Open your phone settings, tap Notifications, and turn them on for Sahod.',
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open settings', onPress: openPhoneSettings },
+      ],
+    );
+
+  /** Makes sure we can notify; prompts or explains if not. */
+  const ensurePermission = async (): Promise<boolean> => {
+    const state = await requestPermission();
+    setPermission(state);
+    if (state === 'granted') return true;
+    explainBlocked();
+    return false;
+  };
 
   const toggleReminders = async (on: boolean) => {
-    if (on && !(await requestPermission())) {
-      Alert.alert('Notifications are off', 'Allow notifications for Sahod in your phone settings to get payday reminders.');
-      return;
-    }
+    if (on && !(await ensurePermission())) return;
     updateSettings({ remindersEnabled: on });
   };
+
+  const testNotification = async () => {
+    if (!(await ensurePermission())) return;
+    await syncNow(); // schedule payday reminders in case permission was just granted
+    await sendTestNotification(5);
+    await refreshStatus();
+    Alert.alert('Test on the way', 'It should arrive in about 5 seconds — try locking your phone now.');
+  };
+
+  const now = new Date();
+  const thisPayday = currentCutoff(now, settings).date;
+  const thisPaydayAt = new Date(thisPayday);
+  thisPaydayAt.setHours(settings.reminderHour, 0, 0, 0);
+  const nextReminder = thisPaydayAt > now ? thisPayday : nextCutoff(now, settings).date;
 
   return (
     <>
@@ -169,6 +221,37 @@ function SettingsBody() {
           value={settings.remindersEnabled}
           onChange={toggleReminders}
         />
+        <Divider />
+        <Pressable
+          onPress={permission === 'granted' ? undefined : () => ensurePermission().then((ok) => ok && refreshStatus())}
+          style={s.statusRow}
+        >
+          <View
+            style={[
+              s.statusDot,
+              { backgroundColor: permission === 'granted' ? colors.success : permission === null ? colors.faint : colors.danger },
+            ]}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowLabel}>
+              {permission === 'granted'
+                ? 'Notifications allowed'
+                : permission === 'blocked'
+                  ? 'Notifications blocked'
+                  : permission === 'undetermined'
+                    ? 'Notifications not allowed yet'
+                    : 'Checking…'}
+            </Text>
+            <Text style={[s.hint, { marginTop: 2, marginBottom: 0 }]}>
+              {permission === 'granted'
+                ? settings.remindersEnabled
+                  ? `${count ?? 0} reminder${count === 1 ? '' : 's'} scheduled · next ${formatDate(nextReminder)}, ${formatHour(settings.reminderHour)}`
+                  : 'Reminders are turned off.'
+                : 'Tap to allow notifications.'}
+            </Text>
+          </View>
+          {permission !== 'granted' && permission !== null && <Ionicons name="chevron-forward" size={18} color={colors.faint} />}
+        </Pressable>
         {settings.remindersEnabled && (
           <>
             <Divider />
@@ -180,21 +263,17 @@ function SettingsBody() {
                 <Stepper icon="add" onPress={() => updateSettings({ reminderHour: (settings.reminderHour + 1) % 24 })} />
               </View>
             </View>
-            <Text style={s.hint}>{count === null ? ' ' : `${count} reminder${count === 1 ? '' : 's'} scheduled.`}</Text>
             <Button
               label="Send a test notification"
               variant="secondary"
               icon="notifications-outline"
-              style={{ marginTop: 12 }}
-              onPress={async () => {
-                if (await requestPermission()) {
-                  await sendTestNotification();
-                  Alert.alert('Sent', 'You should see it in about 5 seconds. Try locking your phone.');
-                  requestSync();
-                  refreshCount();
-                }
-              }}
+              style={{ marginTop: 8 }}
+              onPress={testNotification}
             />
+            <Text style={[s.hint, { marginTop: 10, marginBottom: 0 }]}>
+              Not getting them? On Xiaomi, Oppo, Vivo, Realme, Huawei and some Samsung phones, set Sahod's battery
+              usage to "No restrictions" / "Unrestricted" and allow Autostart, or the phone may block scheduled reminders.
+            </Text>
           </>
         )}
       </Card>
@@ -310,6 +389,8 @@ const s = StyleSheet.create({
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
   total: { fontSize: 14, fontWeight: '800' },
   icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  statusRow: { flexDirection: 'row', alignItems: 'center' },
+  statusDot: { width: 10, height: 10, borderRadius: 5, marginRight: 12 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   stepBtn: {
     width: 34,

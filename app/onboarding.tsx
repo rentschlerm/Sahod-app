@@ -9,7 +9,7 @@ import { BUCKET_META } from '../lib/defaults';
 import { allocate, formatPeso, ordinal, parseAmount } from '../lib/finance';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { BucketId, BUCKET_ORDER } from '../types/finance';
-import { requestPermission } from '../utils/notifications';
+import { requestPermission, requestSync } from '../utils/notifications';
 
 const STEPS = ['Salary', 'Paydays', 'Accounts'] as const;
 
@@ -34,7 +34,8 @@ export default function Onboarding() {
 
   const finish = async () => {
     completeOnboarding({ monthlySalary: salaryNum, paydays: [day1, day2] }, dest);
-    await requestPermission().catch(() => false);
+    await requestPermission().catch(() => null);
+    requestSync(0); // permission may have just been granted
     router.replace('/');
   };
 
