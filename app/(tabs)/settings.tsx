@@ -223,7 +223,9 @@ function SettingsBody() {
         />
         <Divider />
         <Pressable
-          onPress={permission === 'granted' ? undefined : () => ensurePermission().then((ok) => ok && refreshStatus())}
+          onPress={permission === 'granted' ? undefined : () => ensurePermission().then((ok) => {
+                  if (ok) refreshStatus();
+                })}
           style={s.statusRow}
         >
           <View
